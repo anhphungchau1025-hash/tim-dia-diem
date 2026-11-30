@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ôn tập Bài 5 · Tìm địa điểm</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&family=Noto+Sans+SC:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#1e2a2a; --muted:#55625f; --line:#e3dccd; --bg:#fdf8ef; --card:#fff; --teal:#0f766e; --teal-soft:#e0f2ef; --coral:#d1492b; --coral-soft:#fdebe5; --sun:#fbd38d; --ok:#157347; --bad:#b42318; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:'Noto Sans','Noto Sans SC',sans-serif; }
+  .zh { font-family:'Noto Sans SC',sans-serif; }
+  .wrap { max-width:560px; margin:0 auto; padding:20px 16px 110px; }
+  header { background:var(--teal); color:#fff; border-radius:18px; padding:18px 18px 16px; }
+  header .tag { display:inline-block; font-size:13px; color:var(--teal); background:var(--sun); border-radius:999px; padding:3px 12px; font-weight:600; }
+  header h1 { font-size:24px; margin:6px 0; }
+  header p { margin:6px 0 0; color:#e6f4f1; font-size:15px; line-height:1.5; }
+  .grid { margin:16px auto 0; display:grid; grid-template-columns:repeat(9, 1fr); gap:4px; max-width:520px; }
+  .cell { aspect-ratio:1; border:0; border-radius:8px; background:var(--card); box-shadow:inset 0 0 0 1px var(--line); font-family:'Noto Sans SC',sans-serif; font-size:clamp(18px, 5.4vw, 30px); font-weight:700; color:var(--ink); cursor:pointer; padding:0; }
+  .cell.start { background:var(--coral); color:#fff; box-shadow:none; }
+  .cell.found { background:var(--teal-soft); color:var(--teal); box-shadow:inset 0 0 0 2px var(--teal); }
+  .cell.shake { background:#fdecea; color:var(--bad); }
+  .msg { margin-top:12px; min-height:24px; font-size:16px; font-weight:600; text-align:center; }
+  .msg.ok { color:var(--ok); } .msg.bad { color:var(--bad); }
+  .found-list { margin-top:12px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 14px; }
+  .found-list .lbl { font-size:13px; color:var(--muted); margin-bottom:8px; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; min-height:36px; }
+  .chip { font-family:'Noto Sans SC',sans-serif; font-size:20px; font-weight:700; background:var(--teal); color:#fff; border-radius:10px; padding:4px 12px; }
+  .bar { position:fixed; left:0; right:0; bottom:0; background:rgba(253,248,239,.97); border-top:1px solid var(--line); padding:12px 16px; }
+  .bar-in { max-width:560px; margin:0 auto; display:flex; gap:10px; align-items:center; }
+  .btn { font:inherit; font-size:16px; font-weight:700; height:46px; padding:0 18px; border-radius:12px; cursor:pointer; border:2px solid var(--teal); background:var(--card); color:var(--teal); }
+  .score { margin-left:auto; font-size:17px; font-weight:700; color:var(--teal); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="tag">Bài 5 · Ôn tập địa điểm</span>
+    <h1>Tìm từ · <span class="zh">找一找</span></h1>
+    <p>Có 12 địa điểm trong bảng, xếp theo hàng ngang, hàng dọc hoặc đường chéo. Bấm chữ đầu tiên rồi bấm chữ cuối cùng của một địa điểm.</p>
+  </header>
+  <div class="grid" id="grid"></div>
+  <div class="msg" id="msg" aria-live="polite"></div>
+  <div class="found-list"><div class="lbl">Đã tìm được</div><div class="chips" id="chips"></div></div>
+</div>
+<div class="bar"><div class="bar-in">
+  <button class="btn" id="reset" type="button">Làm lại</button>
+  <button class="btn" id="shuffle" type="button">Xáo bảng</button>
+  <div class="score" id="score">0/12</div>
+</div></div>
+<script>
+let G = [["体", "问", "车", "站", "学", "诉", "告", "刚", "师"], ["育", "生", "水", "跑", "打", "吃", "商", "店", "去"], ["馆", "喝", "商", "没", "钱", "饭", "好", "公", "看"], ["你", "友", "场", "家", "服", "步", "店", "园", "衣"], ["了", "道", "是", "来", "机", "场", "朋", "才", "老"], ["我", "吗", "知", "他", "银", "正", "的", "买", "等"], ["澡", "果", "洗", "问", "学", "行", "诉", "告", "刚"], ["师", "生", "水", "电", "影", "院", "跑", "打", "吃"], ["超", "市", "书", "店", "去", "喝", "图", "书", "馆"]];
+let WORDS = {"图书馆": [[8, 6], [8, 7], [8, 8]], "电影院": [[7, 3], [7, 4], [7, 5]], "体育馆": [[0, 0], [1, 0], [2, 0]], "饭店": [[2, 5], [3, 6]], "商店": [[1, 6], [1, 7]], "商场": [[2, 2], [3, 2]], "超市": [[8, 0], [8, 1]], "书店": [[8, 2], [8, 3]], "银行": [[5, 4], [6, 5]], "机场": [[4, 4], [4, 5]], "车站": [[0, 2], [0, 3]], "公园": [[2, 7], [3, 7]]};
+const N = G.length;
+let start = null, found = [];
+const LIST = Object.keys(WORDS);
+const DIRS = [[0, 1], [1, 0], [1, 1]];
+const FILL = '你我他好吃喝看买去来是的了吗打没问知道告诉等洗澡正刚才朋友衣服水果钱跑步老师学生家'.split('');
+function countWord(g, w) {
+  let n = 0;
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) for (const [dr, dc] of DIRS) {
+    let ok = true;
+    for (let i = 0; i < w.length; i++) {
+      const rr = r + dr * i, cc = c + dc * i;
+      if (rr >= N || cc >= N || g[rr][cc] !== w[i]) { ok = false; break; }
+    }
+    if (ok) n++;
+  }
+  return n;
+}
+function makeBoard() {
+  for (let attempt = 0; attempt < 400; attempt++) {
+    const g = Array.from({ length: N }, () => Array(N).fill(null));
+    const pos = {};
+    let failed = false;
+    const order = [...LIST].sort((a, b) => b.length - a.length);
+    for (const w of order) {
+      const opts = [];
+      for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) for (const [dr, dc] of DIRS) {
+        const cells = [];
+        let ok = true;
+        for (let i = 0; i < w.length; i++) {
+          const rr = r + dr * i, cc = c + dc * i;
+          if (rr >= N || cc >= N || (g[rr][cc] !== null && g[rr][cc] !== w[i])) { ok = false; break; }
+          cells.push([rr, cc]);
+        }
+        if (ok) opts.push(cells);
+      }
+      if (!opts.length) { failed = true; break; }
+      const pick = opts[Math.floor(Math.random() * opts.length)];
+      pick.forEach(([rr, cc], i) => g[rr][cc] = w[i]);
+      pos[w] = pick;
+    }
+    if (failed) continue;
+    const pool = [...FILL].sort(() => Math.random() - 0.5);
+    let k = 0;
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (g[r][c] === null) g[r][c] = pool[k++ % pool.length];
+    if (LIST.every(w => countWord(g, w) === 1)) return { g, pos };
+  }
+  return null;
+}
+function shuffleBoard() {
+  const b = makeBoard();
+  if (!b) { say('Chưa tạo được bảng mới, bấm lại nhé.', 'bad'); return; }
+  G = b.g; WORDS = b.pos; start = null; found = [];
+  say('Đã đổi bảng mới.', 'ok'); render();
+}
+
+const key = (r, c) => r + ',' + c;
+function cellsOfFound() { const s = new Set(); found.forEach(w => WORDS[w].forEach(([r, c]) => s.add(key(r, c)))); return s; }
+function render(shake) {
+  const grid = document.getElementById('grid');
+  grid.innerHTML = '';
+  const fs = cellsOfFound();
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    let cls = 'cell';
+    if (fs.has(key(r, c))) cls += ' found';
+    if (start && start[0] === r && start[1] === c) cls += ' start';
+    if (shake && shake.has(key(r, c))) cls += ' shake';
+    b.className = cls;
+    b.textContent = G[r][c];
+    b.setAttribute('aria-label', 'Hàng ' + (r + 1) + ' cột ' + (c + 1) + ': ' + G[r][c]);
+    b.addEventListener('click', () => tap(r, c));
+    grid.appendChild(b);
+  }
+  const chips = document.getElementById('chips');
+  chips.innerHTML = '';
+  found.forEach(w => { const s = document.createElement('span'); s.className = 'chip'; s.textContent = w; chips.appendChild(s); });
+  document.getElementById('score').textContent = found.length + '/12';
+}
+function say(t, cls) { const m = document.getElementById('msg'); m.textContent = t; m.className = 'msg ' + (cls || ''); }
+function tap(r, c) {
+  if (!start) { start = [r, c]; say('Bây giờ bấm chữ cuối cùng.'); render(); return; }
+  if (start[0] === r && start[1] === c) { start = null; say(''); render(); return; }
+  const [r0, c0] = start;
+  start = null;
+  let hit = null;
+  for (const w in WORDS) {
+    const cs = WORDS[w];
+    const a = cs[0], z = cs[cs.length - 1];
+    if (a[0] === r0 && a[1] === c0 && z[0] === r && z[1] === c) hit = w;
+  }
+  if (hit && !found.includes(hit)) {
+    found.push(hit);
+    say(found.length === 12 ? 'Tìm đủ 12 địa điểm rồi! 太棒了！' : 'Đúng rồi: ' + hit, 'ok');
+    render();
+  } else if (hit) {
+    say('Từ này đã tìm rồi.', 'bad'); render();
+  } else {
+    say('Chưa đúng, thử lại nhé.', 'bad');
+    render(new Set([key(r0, c0), key(r, c)]));
+    setTimeout(() => render(), 600);
+  }
+}
+document.getElementById('shuffle').addEventListener('click', shuffleBoard);
+document.getElementById('reset').addEventListener('click', () => { start = null; found = []; say(''); render(); });
+render();
+</script>
+</body>
+</html>
